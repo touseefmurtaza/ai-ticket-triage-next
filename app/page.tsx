@@ -1,6 +1,10 @@
 import { Activity, Bot, Clock, ShieldCheck, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
-import { getSampleTickets, triageTicket } from "../lib/triage";
+import { hasApiKey, triage } from "../lib/llm-triage";
+import { getSampleTickets } from "../lib/triage";
+
+// Re-triage the sample queue at most once a day.
+export const revalidate = 86400;
 
 const priorityClass = {
   Low: "low",
@@ -9,14 +13,26 @@ const priorityClass = {
   Urgent: "urgent"
 };
 
-export default function Page() {
-  const tickets = getSampleTickets().map((ticket) => ({
-    ...ticket,
-    triage: triageTicket(ticket)
-  }));
+export default async function Page() {
+  const tickets = await Promise.all(
+    getSampleTickets().map(async (ticket) => ({ ...ticket, triage: await triage(ticket) }))
+  );
 
   const urgentCount = tickets.filter((ticket) => ticket.triage.priority === "Urgent").length;
   const engineeringCount = tickets.filter((ticket) => ticket.triage.owner === "Engineering").length;
+  const avgConfidence = Math.round(
+    tickets.reduce((sum, ticket) => sum + ticket.triage.confidence, 0) / tickets.length
+  );
+  const waitingLong = tickets.filter((ticket) => ticket.ageMinutes > 120).length;
+  const claudeCount = tickets.filter((ticket) => ticket.triage.source === "claude").length;
+  const queueNote =
+    claudeCount === tickets.length
+      ? "tickets triaged by Claude."
+      : claudeCount === 0
+        ? hasApiKey()
+          ? "tickets triaged by keyword rules because the Claude call failed. Check the server logs."
+          : "tickets triaged by keyword rules. Set ANTHROPIC_API_KEY to use Claude."
+        : `tickets: ${claudeCount} triaged by Claude, the rest by keyword rules after a failed call.`;
 
   return (
     <main>
@@ -35,15 +51,15 @@ export default function Page() {
             <span>Live Queue</span>
           </div>
           <strong>{tickets.length}</strong>
-          <p>tickets analyzed with deterministic triage logic.</p>
+          <p>{queueNote}</p>
         </div>
       </section>
 
       <section className="metrics" aria-label="Triage metrics">
         <Metric icon={<Sparkles />} label="Urgent" value={urgentCount.toString()} />
         <Metric icon={<Activity />} label="Engineering" value={engineeringCount.toString()} />
-        <Metric icon={<ShieldCheck />} label="Avg confidence" value="82%" />
-        <Metric icon={<Clock />} label="SLA risk" value="2" />
+        <Metric icon={<ShieldCheck />} label="Avg confidence" value={`${avgConfidence}%`} />
+        <Metric icon={<Clock />} label="Waiting 2h+" value={waitingLong.toString()} />
       </section>
 
       <section className="queue">
@@ -63,7 +79,9 @@ export default function Page() {
               <span>{ticket.triage.sentiment}</span>
               <span>{ticket.triage.owner}</span>
               <span>{ticket.triage.confidence}% confidence</span>
+              <span className="source">{ticket.triage.source === "claude" ? "Claude" : "Rules"}</span>
             </div>
+            {ticket.triage.reasoning && <p className="reasoning">{ticket.triage.reasoning}</p>}
             <div className="draft">
               <strong>Suggested reply</strong>
               <p>{ticket.triage.draft}</p>

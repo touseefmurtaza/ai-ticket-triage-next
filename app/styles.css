@@ -223,3 +223,15 @@ h2 {
     font-size: 48px;
   }
 }
+
+.analysis .source {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.reasoning {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-style: italic;
+}
