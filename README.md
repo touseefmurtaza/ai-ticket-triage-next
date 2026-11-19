@@ -11,7 +11,7 @@ Next.js prototype for AI-assisted support operations. It reads a support queue a
 
 ## Stack
 
-- Next.js App Router
+- Next.js 16 (App Router), React 19
 - React + TypeScript
 - Anthropic TypeScript SDK with structured outputs (Zod)
 
