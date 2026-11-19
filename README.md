@@ -25,13 +25,22 @@ Next.js prototype for AI-assisted support operations. It reads a support queue a
 
 ## Run locally
 
+**You need an Anthropic API key to run the AI triage.** Get one at [platform.claude.com](https://platform.claude.com), then:
+
 ```bash
 npm install
-export ANTHROPIC_API_KEY=sk-ant-...   # optional; without it you get the rule-based fallback
+cp .env.example .env.local
+# open .env.local and set ANTHROPIC_API_KEY=sk-ant-...
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. Each ticket card should be labelled **Claude**.
+
+Without a key the app still starts, but every ticket is handled by the keyword rules instead and is labelled **Rules**. That mode is only there so the UI renders; it isn't the AI triage. Triaging the four sample tickets costs a few cents per run.
+
+## Deploying
+
+Set `ANTHROPIC_API_KEY` as an environment variable on your host (for example, in Vercel's project settings) before deploying. The queue is triaged during the build, so a build without the key produces a rules-only page until the next daily refresh or redeploy.
 
 ## API
 
